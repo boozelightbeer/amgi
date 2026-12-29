@@ -53,6 +53,7 @@ echo "==> Using protoc: $PROTOC"
 echo "==> Deployment target: iOS $IPHONEOS_DEPLOYMENT_TARGET / watchOS $WATCHOS_DEPLOYMENT_TARGET"
 
 IOS_SIM_ONLY="${AMGI_IOS_SIM_ONLY:-0}"
+IOS_DEVICE_ONLY="${AMGI_IOS_DEVICE_ONLY:-0}"
 
 if [ "$IOS_SIM_ONLY" != "1" ]; then
     echo "==> Building for iOS device (aarch64-apple-ios)..."
@@ -62,13 +63,15 @@ if [ "$IOS_SIM_ONLY" != "1" ]; then
         --release
 fi
 
-echo "==> Building for iOS simulator (aarch64-apple-ios-sim)..."
-cargo build --locked \
-    --manifest-path "$BRIDGE_DIR/Cargo.toml" \
-    --target aarch64-apple-ios-sim \
-    --release
+if [ "$IOS_DEVICE_ONLY" != "1" ]; then
+    echo "==> Building for iOS simulator (aarch64-apple-ios-sim)..."
+    cargo build --locked \
+        --manifest-path "$BRIDGE_DIR/Cargo.toml" \
+        --target aarch64-apple-ios-sim \
+        --release
+fi
 
-if [ "$IOS_SIM_ONLY" != "1" ]; then
+if [ "$IOS_SIM_ONLY" != "1" ] && [ "$IOS_DEVICE_ONLY" != "1" ]; then
     echo "==> Building for watchOS simulator (aarch64-apple-watchos-sim, build-std)..."
     # ponytail: sim slice only. The watchOS *device* target is arm64_32-apple-watchos
     # (ILP32); add it here the same way once a physical-watch build is actually needed.
@@ -125,9 +128,13 @@ PLIST
 
 echo "==> Staging frameworks..."
 rm -rf "$STAGE_DIR"
-make_framework aarch64-apple-ios-sim ios-sim iPhoneSimulator "$IPHONEOS_DEPLOYMENT_TARGET"
 if [ "$IOS_SIM_ONLY" != "1" ]; then
-    make_framework aarch64-apple-ios         ios-device  iPhoneOS       "$IPHONEOS_DEPLOYMENT_TARGET"
+    make_framework aarch64-apple-ios ios-device iPhoneOS "$IPHONEOS_DEPLOYMENT_TARGET"
+fi
+if [ "$IOS_DEVICE_ONLY" != "1" ]; then
+    make_framework aarch64-apple-ios-sim ios-sim iPhoneSimulator "$IPHONEOS_DEPLOYMENT_TARGET"
+fi
+if [ "$IOS_SIM_ONLY" != "1" ] && [ "$IOS_DEVICE_ONLY" != "1" ]; then
     make_framework aarch64-apple-watchos-sim watchos-sim WatchSimulator "$WATCHOS_DEPLOYMENT_TARGET"
 fi
 
@@ -136,6 +143,10 @@ rm -rf "$OUTPUT_DIR"
 if [ "$IOS_SIM_ONLY" = "1" ]; then
     xcodebuild -create-xcframework \
         -framework "$STAGE_DIR/ios-sim/AnkiRustLib.framework" \
+        -output "$OUTPUT_DIR"
+elif [ "$IOS_DEVICE_ONLY" = "1" ]; then
+    xcodebuild -create-xcframework \
+        -framework "$STAGE_DIR/ios-device/AnkiRustLib.framework" \
         -output "$OUTPUT_DIR"
 else
     xcodebuild -create-xcframework \
@@ -165,9 +176,13 @@ restore_binary() {
     echo "==> $slice: stroff=$stroff (8-byte aligned)"
 }
 
-restore_binary aarch64-apple-ios-sim ios-arm64-simulator
 if [ "$IOS_SIM_ONLY" != "1" ]; then
-    restore_binary aarch64-apple-ios         ios-arm64
+    restore_binary aarch64-apple-ios ios-arm64
+fi
+if [ "$IOS_DEVICE_ONLY" != "1" ]; then
+    restore_binary aarch64-apple-ios-sim ios-arm64-simulator
+fi
+if [ "$IOS_SIM_ONLY" != "1" ] && [ "$IOS_DEVICE_ONLY" != "1" ]; then
     restore_binary aarch64-apple-watchos-sim watchos-arm64-simulator
 fi
 
