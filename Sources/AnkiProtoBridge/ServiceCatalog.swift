@@ -168,11 +168,14 @@ enum MediaMethod {
 }
 
 /// BackendCardRenderingService (27). The collection-level service
-/// prefixes 6 backend-only methods; renderExistingCard is index 6.
+/// prefixes 3 backend-only methods; renderExistingCard is index 6.
 enum CardRenderingMethod {
+    static let allTtsVoices: UInt32 = 1
+    static let extractLatex: UInt32 = 4
     static let getEmptyCards: UInt32 = 5
     static let renderExistingCard: UInt32 = 6
     static let renderUncommittedCard: UInt32 = 7
+    static let renderMarkdown: UInt32 = 10
     static let compareAnswer: UInt32 = 15
     static let extractClozeForTyping: UInt32 = 16
 }

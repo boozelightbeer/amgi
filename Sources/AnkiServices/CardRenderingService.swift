@@ -39,6 +39,22 @@ public struct CardRenderingService: Sendable {
         _ text: String,
         _ ordinal: UInt32
     ) throws -> String
+
+    /// Extracts LaTeX snippets from card text via the backend renderer.
+    public var extractLatex: @Sendable (
+        _ text: String,
+        _ svg: Bool,
+        _ expandClozes: Bool
+    ) throws -> ExtractedLatexResult
+
+    /// Renders markdown text to HTML via the backend renderer.
+    public var renderMarkdown: @Sendable (
+        _ markdown: String,
+        _ sanitize: Bool
+    ) throws -> String
+
+    /// Lists TTS voices reported by the backend renderer.
+    public var allTtsVoices: @Sendable (_ validate: Bool) throws -> [TtsVoice]
 }
 
 extension CardRenderingService: DependencyKey {
@@ -68,6 +84,15 @@ extension CardRenderingService: DependencyKey {
             },
             extractClozeForTyping: { text, ordinal in
                 try backend.invoke(.extractClozeForTyping(text: text, ordinal: ordinal))
+            },
+            extractLatex: { text, svg, expandClozes in
+                try backend.invoke(.extractLatex(text: text, svg: svg, expandClozes: expandClozes))
+            },
+            renderMarkdown: { markdown, sanitize in
+                try backend.invoke(.renderMarkdown(markdown, sanitize: sanitize))
+            },
+            allTtsVoices: { validate in
+                try backend.invoke(.allTtsVoices(validate: validate))
             }
         )
     }()

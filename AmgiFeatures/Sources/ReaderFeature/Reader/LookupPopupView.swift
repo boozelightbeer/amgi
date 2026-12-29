@@ -255,9 +255,9 @@ package struct LookupPopupView: View {
             }
         } else if model.result?.isPlaceholder == true {
             ContentUnavailableView {
-                Label("Engine not ready", systemImage: "hourglass")
+                Label("No dictionaries enabled", systemImage: "character.book.closed")
             } description: {
-                Text("Dictionary lookup engine is still a placeholder — full hoshidicts integration is pending.")
+                Text("Import or enable a dictionary in Reader settings to look up words.")
             }
         } else {
             ContentUnavailableView.search(text: query)

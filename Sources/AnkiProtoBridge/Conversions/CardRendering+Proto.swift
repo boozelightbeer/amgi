@@ -51,6 +51,43 @@ extension EmptyCardsReport: BridgeDecodable {
     package typealias Proto = Anki_CardRendering_EmptyCardsReport
 }
 
+// MARK: - ExtractedLatex
+
+package extension ExtractedLatex {
+    init(_ proto: Anki_CardRendering_ExtractedLatex) {
+        self.init(
+            filename: proto.filename,
+            latexBody: proto.latexBody
+        )
+    }
+}
+
+package extension ExtractedLatexResult {
+    init(_ proto: Anki_CardRendering_ExtractLatexResponse) {
+        self.init(
+            text: proto.text,
+            latex: proto.latex.map { ExtractedLatex($0) }
+        )
+    }
+}
+
+extension ExtractedLatexResult: BridgeDecodable {
+    package typealias Proto = Anki_CardRendering_ExtractLatexResponse
+}
+
+// MARK: - TtsVoice
+
+package extension TtsVoice {
+    init(_ proto: Anki_CardRendering_AllTtsVoicesResponse.TtsVoice) {
+        self.init(
+            id: proto.id,
+            name: proto.name,
+            language: proto.language,
+            available: proto.hasAvailable ? proto.available : nil
+        )
+    }
+}
+
 // MARK: - Rendered-template-node joining
 
 /// Joins a sequence of rendered template nodes (literal text + filled

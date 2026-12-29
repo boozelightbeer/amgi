@@ -107,4 +107,89 @@ private import SwiftProtobuf
         #expect(proto.text == "{{c1::hello}}")
         #expect(proto.ordinal == 1)
     }
+
+    // MARK: - extractLatex
+
+    @Test func extractLatex_dispatches_and_encodes_inputs() throws {
+        let envelope: Request<ExtractedLatexResult> = .extractLatex(
+            text: "[latex]x^2[/latex]",
+            svg: true,
+            expandClozes: true
+        )
+        #expect(envelope.serviceId == ServiceID.cardRendering)
+        #expect(envelope.methodId == CardRenderingMethod.extractLatex)
+        let proto = try Anki_CardRendering_ExtractLatexRequest(serializedBytes: envelope.body)
+        #expect(proto.text == "[latex]x^2[/latex]")
+        #expect(proto.svg)
+        #expect(proto.expandClozes)
+    }
+
+    @Test func extractLatex_decodes_text_and_snippets() throws {
+        var snippet = Anki_CardRendering_ExtractedLatex()
+        snippet.filename = "latex-1.svg"
+        snippet.latexBody = "x^2"
+
+        var resp = Anki_CardRendering_ExtractLatexResponse()
+        resp.text = "<img src=\"latex-1.svg\">"
+        resp.latex = [snippet]
+        let bytes = try resp.serializedData()
+
+        let envelope: Request<ExtractedLatexResult> = .extractLatex(text: "")
+        let result = try envelope.decode(bytes)
+        #expect(result.text == "<img src=\"latex-1.svg\">")
+        #expect(result.latex == [ExtractedLatex(filename: "latex-1.svg", latexBody: "x^2")])
+    }
+
+    // MARK: - renderMarkdown
+
+    @Test func renderMarkdown_dispatches_and_encodes_inputs() throws {
+        let envelope: Request<String> = .renderMarkdown("**hello**", sanitize: true)
+        #expect(envelope.serviceId == ServiceID.cardRendering)
+        #expect(envelope.methodId == CardRenderingMethod.renderMarkdown)
+        let proto = try Anki_CardRendering_RenderMarkdownRequest(serializedBytes: envelope.body)
+        #expect(proto.markdown == "**hello**")
+        #expect(proto.sanitize)
+    }
+
+    @Test func renderMarkdown_decodes_html_string() throws {
+        var resp = Anki_Generic_String()
+        resp.val = "<p><strong>hello</strong></p>"
+        let bytes = try resp.serializedData()
+
+        let envelope: Request<String> = .renderMarkdown("")
+        #expect(try envelope.decode(bytes) == "<p><strong>hello</strong></p>")
+    }
+
+    // MARK: - allTtsVoices
+
+    @Test func allTtsVoices_dispatches_and_encodes_validate() throws {
+        let envelope: Request<[TtsVoice]> = .allTtsVoices(validate: true)
+        #expect(envelope.serviceId == ServiceID.cardRendering)
+        #expect(envelope.methodId == CardRenderingMethod.allTtsVoices)
+        let proto = try Anki_CardRendering_AllTtsVoicesRequest(serializedBytes: envelope.body)
+        #expect(proto.validate)
+    }
+
+    @Test func allTtsVoices_decodes_optional_availability() throws {
+        var availableVoice = Anki_CardRendering_AllTtsVoicesResponse.TtsVoice()
+        availableVoice.id = "en-us"
+        availableVoice.name = "Samantha"
+        availableVoice.language = "en_US"
+        availableVoice.available = true
+
+        var unknownVoice = Anki_CardRendering_AllTtsVoicesResponse.TtsVoice()
+        unknownVoice.id = "ko-kr"
+        unknownVoice.name = "Yuna"
+        unknownVoice.language = "ko_KR"
+
+        var resp = Anki_CardRendering_AllTtsVoicesResponse()
+        resp.voices = [availableVoice, unknownVoice]
+        let bytes = try resp.serializedData()
+
+        let envelope: Request<[TtsVoice]> = .allTtsVoices()
+        #expect(try envelope.decode(bytes) == [
+            TtsVoice(id: "en-us", name: "Samantha", language: "en_US", available: true),
+            TtsVoice(id: "ko-kr", name: "Yuna", language: "ko_KR", available: nil),
+        ])
+    }
 }

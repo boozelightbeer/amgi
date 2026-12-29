@@ -111,4 +111,62 @@ extension Request where Response == String {
             }
         )
     }
+
+    /// Renders markdown text to HTML via the backend renderer.
+    public static func renderMarkdown(_ markdown: String, sanitize: Bool = true) -> Self {
+        Self(
+            serviceId: ServiceID.cardRendering,
+            methodId: CardRenderingMethod.renderMarkdown,
+            encode: {
+                var proto = Anki_CardRendering_RenderMarkdownRequest()
+                proto.markdown = markdown
+                proto.sanitize = sanitize
+                return try proto.serializedData()
+            },
+            decode: { bytes in
+                try Anki_Generic_String(serializedBytes: bytes).val
+            }
+        )
+    }
+}
+
+// MARK: - extractLatex
+
+extension Request where Response == ExtractedLatexResult {
+    /// Extracts LaTeX snippets from `text`, replacing them with image/SVG tags.
+    public static func extractLatex(text: String, svg: Bool = true, expandClozes: Bool = false) -> Self {
+        .decoded(
+            serviceId: ServiceID.cardRendering,
+            methodId: CardRenderingMethod.extractLatex,
+            encode: {
+                var proto = Anki_CardRendering_ExtractLatexRequest()
+                proto.text = text
+                proto.svg = svg
+                proto.expandClozes = expandClozes
+                return try proto.serializedData()
+            }
+        )
+    }
+}
+
+// MARK: - allTtsVoices
+
+extension Request where Response == [TtsVoice] {
+    /// Lists TTS voices available to the backend renderer.
+    public static func allTtsVoices(validate: Bool = false) -> Self {
+        Self(
+            serviceId: ServiceID.cardRendering,
+            methodId: CardRenderingMethod.allTtsVoices,
+            encode: {
+                var proto = Anki_CardRendering_AllTtsVoicesRequest()
+                proto.validate = validate
+                return try proto.serializedData()
+            },
+            decode: { bytes in
+                try Anki_CardRendering_AllTtsVoicesResponse(serializedBytes: bytes)
+                    .voices
+                    .map(TtsVoice.init)
+            }
+        )
+    }
 }

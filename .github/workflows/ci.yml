@@ -1,0 +1,131 @@
+name: CI (iOS & iPadOS Swift Compile)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  NIGHTLY_TOOLCHAIN: nightly-2026-08-17
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-ios-ipados:
+    name: Build AmgiApp (iOS & iPadOS)
+    runs-on: macos-26
+    timeout-minutes: 45
+
+    steps:
+      - name: Select Xcode 26.3
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90
+        with:
+          xcode-version: '26.3'
+
+      - name: Show versions
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Checkout repository with submodules
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Capture anki-upstream revision
+        id: upstream
+        run: echo "sha=$(git -C anki-upstream rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Rust XCFramework
+        id: cache-xcframework
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: AnkiRustLib.xcframework
+          key: ${{ runner.os }}-xcframework-rust-1.95-${{ steps.upstream.outputs.sha }}-${{ hashFiles('anki-bridge-rs/Cargo.lock', 'anki-bridge-rs/src/**', 'anki-bridge-rs/include/**', 'scripts/build-xcframework.sh', 'scripts/patches/**') }}
+          restore-keys: |
+            ${{ runner.os }}-xcframework-rust-1.95-${{ steps.upstream.outputs.sha }}-
+
+      - name: Install Rust toolchain
+        if: steps.cache-xcframework.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+        with:
+          toolchain: "1.95"
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+
+      - name: Install Rust nightly with rust-src
+        if: steps.cache-xcframework.outputs.cache-hit != 'true'
+        run: rustup toolchain install "$NIGHTLY_TOOLCHAIN" --profile minimal --component rust-src
+
+      - name: Cache Rust build artifacts
+        if: steps.cache-xcframework.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            anki-bridge-rs/target
+            anki-upstream/out
+          key: ${{ runner.os }}-rust-1.95-${{ steps.upstream.outputs.sha }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-rust-1.95-
+
+      - name: Install Homebrew dependencies
+        run: brew install protobuf swift-protobuf
+
+      - name: Install mise tools
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+
+      - name: Build Rust XCFramework
+        if: steps.cache-xcframework.outputs.cache-hit != 'true'
+        run: |
+          chmod +x ./scripts/build-xcframework.sh
+          ./scripts/build-xcframework.sh
+
+      - name: Generate Swift protobuf types
+        run: |
+          chmod +x ./scripts/generate-protos.sh
+          ./scripts/generate-protos.sh
+
+      - name: Cache Tuist dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            Tuist/.build
+            ~/.cache/tuist
+          key: ${{ runner.os }}-tuist-${{ hashFiles('mise.toml', 'Tuist/Package.resolved', 'Tuist/Package.swift') }}
+          restore-keys: |
+            ${{ runner.os }}-tuist-
+
+      - name: Generate Xcode project
+        run: |
+          tuist install
+          tuist generate --path AmgiApp --no-open
+
+      - name: Build AmgiApp (iOS & iPadOS Simulator Debug)
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -workspace AmgiApp/AmgiApp.xcworkspace \
+            -scheme AmgiApp \
+            -configuration Debug \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -disableAutomaticPackageResolution \
+            -skipPackagePluginValidation \
+            -skipMacroValidation \
+            2>&1 | tee ios-build.log

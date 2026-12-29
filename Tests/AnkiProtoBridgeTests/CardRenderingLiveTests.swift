@@ -63,4 +63,25 @@ import AnkiKit
             #expect(report.notes.first?.noteID == id)
         }
     }
+
+    @Test func extractLatex_extractsASnippetFromText() throws {
+        try withScratchCollection("render-latex") { backend, _ in
+            let result = try backend.invoke(.extractLatex(text: "[latex]x^2[/latex]", svg: true, expandClozes: false))
+            #expect(result.latex.count == 1)
+            #expect(result.text.contains("latex-"))
+        }
+    }
+
+    @Test func renderMarkdown_convertsMarkdownToHTML() throws {
+        try withScratchCollection("render-markdown") { backend, _ in
+            let html = try backend.invoke(.renderMarkdown("**bold**", sanitize: true))
+            #expect(html.contains("<strong>bold</strong>"))
+        }
+    }
+
+    @Test func allTtsVoices_roundTripsThroughBackend() throws {
+        try withScratchCollection("render-tts-voices") { backend, _ in
+            _ = try backend.invoke(.allTtsVoices(validate: false))
+        }
+    }
 }

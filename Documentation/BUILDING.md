@@ -112,6 +112,12 @@ Two things that will otherwise waste your time:
 The `AmgiApp` scheme's test targets are listed in `AmgiApp/Workspace.swift`. Add
 a new test target there.
 
+`.github/workflows/ci.yml` runs on every `push` to `main`, `pull_request`
+targeting `main`, and `workflow_dispatch`. It caches `AnkiRustLib.xcframework`
+and Tuist dependencies, generates the Xcode project, and compiles the universal
+iOS & iPadOS `AmgiApp` scheme (`build-for-testing`, Debug simulator). It does
+not run tests or build `AmgiWatchApp`.
+
 `.github/workflows/build-ipa.yml` runs only when started by hand or on a `v*` tag.
 It installs the pinned Tuist, builds the xcframework, generates the project,
 does a Debug simulator build, archives an unsigned Release build and uploads it

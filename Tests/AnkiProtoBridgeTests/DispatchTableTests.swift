@@ -146,9 +146,12 @@ struct DispatchTableTests {
         Method(ServiceID.media, MediaMethod.emptyTrash, "empty_trash"),
         Method(ServiceID.media, MediaMethod.restoreTrash, "restore_trash"),
         // backend_card_rendering_service (27)
+        Method(ServiceID.cardRendering, CardRenderingMethod.allTtsVoices, "all_tts_voices"),
+        Method(ServiceID.cardRendering, CardRenderingMethod.extractLatex, "extract_latex"),
         Method(ServiceID.cardRendering, CardRenderingMethod.getEmptyCards, "get_empty_cards"),
         Method(ServiceID.cardRendering, CardRenderingMethod.renderExistingCard, "render_existing_card"),
         Method(ServiceID.cardRendering, CardRenderingMethod.renderUncommittedCard, "render_uncommitted_card"),
+        Method(ServiceID.cardRendering, CardRenderingMethod.renderMarkdown, "render_markdown"),
         Method(ServiceID.cardRendering, CardRenderingMethod.compareAnswer, "compare_answer"),
         Method(ServiceID.cardRendering, CardRenderingMethod.extractClozeForTyping, "extract_cloze_for_typing"),
         // AnkiBackend's own RPCs, which no bridge factory covers.
