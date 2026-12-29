@@ -50,10 +50,22 @@ export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Wl,-install_name,@rpath/AnkiRustLi
 NIGHTLY="${NIGHTLY_TOOLCHAIN:-nightly}"
 
 echo "==> Using protoc: $PROTOC"
-echo "==> Deployment target: iOS $IPHONEOS_DEPLOYMENT_TARGET / watchOS $WATCHOS_DEPLOYMENT_TARGET"
 
 IOS_SIM_ONLY="${AMGI_IOS_SIM_ONLY:-0}"
 IOS_DEVICE_ONLY="${AMGI_IOS_DEVICE_ONLY:-0}"
+
+if [ "$IOS_SIM_ONLY" = "1" ] && [ "$IOS_DEVICE_ONLY" = "1" ]; then
+    echo "ERROR: AMGI_IOS_SIM_ONLY=1 and AMGI_IOS_DEVICE_ONLY=1 are mutually exclusive." >&2
+    exit 1
+fi
+
+if [ "$IOS_SIM_ONLY" = "1" ]; then
+    echo "==> Deployment target: iOS Simulator $IPHONEOS_DEPLOYMENT_TARGET"
+elif [ "$IOS_DEVICE_ONLY" = "1" ]; then
+    echo "==> Deployment target: iOS Device $IPHONEOS_DEPLOYMENT_TARGET"
+else
+    echo "==> Deployment target: iOS $IPHONEOS_DEPLOYMENT_TARGET / watchOS $WATCHOS_DEPLOYMENT_TARGET"
+fi
 
 if [ "$IOS_SIM_ONLY" != "1" ]; then
     echo "==> Building for iOS device (aarch64-apple-ios)..."

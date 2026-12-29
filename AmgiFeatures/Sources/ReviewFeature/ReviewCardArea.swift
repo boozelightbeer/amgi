@@ -203,7 +203,9 @@ struct ReviewCardArea: View {
                         if let text, !text.isEmpty { lookupQuery = text }
                     } : nil,
                     onShowAnswerRequested: { session.revealAnswer() },
-                    onRateCard: { rating in session.answer(rating: rating) }
+                    onRateCard: { rating in
+                        if session.showAnswer { session.answer(rating: rating) }
+                    }
                 )
             }
         }
