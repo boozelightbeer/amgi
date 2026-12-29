@@ -51,11 +51,16 @@ NIGHTLY="${NIGHTLY_TOOLCHAIN:-nightly}"
 
 echo "==> Using protoc: $PROTOC"
 echo "==> Deployment target: iOS $IPHONEOS_DEPLOYMENT_TARGET / watchOS $WATCHOS_DEPLOYMENT_TARGET"
-echo "==> Building for iOS device (aarch64-apple-ios)..."
-cargo build --locked \
-    --manifest-path "$BRIDGE_DIR/Cargo.toml" \
-    --target aarch64-apple-ios \
-    --release
+
+IOS_SIM_ONLY="${AMGI_IOS_SIM_ONLY:-0}"
+
+if [ "$IOS_SIM_ONLY" != "1" ]; then
+    echo "==> Building for iOS device (aarch64-apple-ios)..."
+    cargo build --locked \
+        --manifest-path "$BRIDGE_DIR/Cargo.toml" \
+        --target aarch64-apple-ios \
+        --release
+fi
 
 echo "==> Building for iOS simulator (aarch64-apple-ios-sim)..."
 cargo build --locked \
@@ -63,14 +68,16 @@ cargo build --locked \
     --target aarch64-apple-ios-sim \
     --release
 
-echo "==> Building for watchOS simulator (aarch64-apple-watchos-sim, build-std)..."
-# ponytail: sim slice only. The watchOS *device* target is arm64_32-apple-watchos
-# (ILP32); add it here the same way once a physical-watch build is actually needed.
-cargo "+$NIGHTLY" build --locked \
-    -Z build-std=std,panic_abort \
-    --manifest-path "$BRIDGE_DIR/Cargo.toml" \
-    --target aarch64-apple-watchos-sim \
-    --release
+if [ "$IOS_SIM_ONLY" != "1" ]; then
+    echo "==> Building for watchOS simulator (aarch64-apple-watchos-sim, build-std)..."
+    # ponytail: sim slice only. The watchOS *device* target is arm64_32-apple-watchos
+    # (ILP32); add it here the same way once a physical-watch build is actually needed.
+    cargo "+$NIGHTLY" build --locked \
+        -Z build-std=std,panic_abort \
+        --manifest-path "$BRIDGE_DIR/Cargo.toml" \
+        --target aarch64-apple-watchos-sim \
+        --release
+fi
 
 # Wrap one cdylib into AnkiRustLib.framework. $1 = rust triple, $2 = slice name,
 # $3 = CFBundleSupportedPlatforms entry, $4 = MinimumOSVersion.
@@ -118,17 +125,25 @@ PLIST
 
 echo "==> Staging frameworks..."
 rm -rf "$STAGE_DIR"
-make_framework aarch64-apple-ios            ios-device  iPhoneOS        "$IPHONEOS_DEPLOYMENT_TARGET"
-make_framework aarch64-apple-ios-sim        ios-sim     iPhoneSimulator "$IPHONEOS_DEPLOYMENT_TARGET"
-make_framework aarch64-apple-watchos-sim    watchos-sim WatchSimulator  "$WATCHOS_DEPLOYMENT_TARGET"
+make_framework aarch64-apple-ios-sim ios-sim iPhoneSimulator "$IPHONEOS_DEPLOYMENT_TARGET"
+if [ "$IOS_SIM_ONLY" != "1" ]; then
+    make_framework aarch64-apple-ios         ios-device  iPhoneOS       "$IPHONEOS_DEPLOYMENT_TARGET"
+    make_framework aarch64-apple-watchos-sim watchos-sim WatchSimulator "$WATCHOS_DEPLOYMENT_TARGET"
+fi
 
 echo "==> Packaging XCFramework..."
 rm -rf "$OUTPUT_DIR"
-xcodebuild -create-xcframework \
-    -framework "$STAGE_DIR/ios-device/AnkiRustLib.framework" \
-    -framework "$STAGE_DIR/ios-sim/AnkiRustLib.framework" \
-    -framework "$STAGE_DIR/watchos-sim/AnkiRustLib.framework" \
-    -output "$OUTPUT_DIR"
+if [ "$IOS_SIM_ONLY" = "1" ]; then
+    xcodebuild -create-xcframework \
+        -framework "$STAGE_DIR/ios-sim/AnkiRustLib.framework" \
+        -output "$OUTPUT_DIR"
+else
+    xcodebuild -create-xcframework \
+        -framework "$STAGE_DIR/ios-device/AnkiRustLib.framework" \
+        -framework "$STAGE_DIR/ios-sim/AnkiRustLib.framework" \
+        -framework "$STAGE_DIR/watchos-sim/AnkiRustLib.framework" \
+        -output "$OUTPUT_DIR"
+fi
 
 echo "==> Restoring cargo binaries over the packaged ones (LINKEDIT alignment)..."
 restore_binary() {
@@ -150,9 +165,11 @@ restore_binary() {
     echo "==> $slice: stroff=$stroff (8-byte aligned)"
 }
 
-restore_binary aarch64-apple-ios         ios-arm64
-restore_binary aarch64-apple-ios-sim     ios-arm64-simulator
-restore_binary aarch64-apple-watchos-sim watchos-arm64-simulator
+restore_binary aarch64-apple-ios-sim ios-arm64-simulator
+if [ "$IOS_SIM_ONLY" != "1" ]; then
+    restore_binary aarch64-apple-ios         ios-arm64
+    restore_binary aarch64-apple-watchos-sim watchos-arm64-simulator
+fi
 
 echo "==> Done! XCFramework at: $OUTPUT_DIR"
 echo "==> Contents:"

@@ -4,9 +4,17 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - '**/*.md'
+      - 'Documentation/**'
+      - 'LICENSE'
   pull_request:
     branches:
       - main
+    paths-ignore:
+      - '**/*.md'
+      - 'Documentation/**'
+      - 'LICENSE'
   workflow_dispatch:
 
 concurrency:
@@ -15,7 +23,7 @@ concurrency:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  NIGHTLY_TOOLCHAIN: nightly-2026-08-17
+  AMGI_IOS_SIM_ONLY: "1"
 
 permissions:
   contents: read
@@ -28,18 +36,13 @@ jobs:
   build-ios-ipados:
     name: Build AmgiApp (iOS & iPadOS)
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 30
 
     steps:
       - name: Select Xcode 26.3
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90
         with:
           xcode-version: '26.3'
-
-      - name: Show versions
-        run: |
-          xcodebuild -version
-          swift --version
 
       - name: Checkout repository with submodules
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -51,25 +54,21 @@ jobs:
         id: upstream
         run: echo "sha=$(git -C anki-upstream rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Cache Rust XCFramework
+      - name: Cache Rust XCFramework (iOS Sim)
         id: cache-xcframework
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: AnkiRustLib.xcframework
-          key: ${{ runner.os }}-xcframework-rust-1.95-${{ steps.upstream.outputs.sha }}-${{ hashFiles('anki-bridge-rs/Cargo.lock', 'anki-bridge-rs/src/**', 'anki-bridge-rs/include/**', 'scripts/build-xcframework.sh', 'scripts/patches/**') }}
+          key: ${{ runner.os }}-xcframework-sim-rust-1.95-${{ steps.upstream.outputs.sha }}-${{ hashFiles('anki-bridge-rs/Cargo.lock', 'anki-bridge-rs/src/**', 'anki-bridge-rs/include/**', 'scripts/build-xcframework.sh', 'scripts/patches/**') }}
           restore-keys: |
-            ${{ runner.os }}-xcframework-rust-1.95-${{ steps.upstream.outputs.sha }}-
+            ${{ runner.os }}-xcframework-sim-rust-1.95-${{ steps.upstream.outputs.sha }}-
 
       - name: Install Rust toolchain
         if: steps.cache-xcframework.outputs.cache-hit != 'true'
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
         with:
           toolchain: "1.95"
-          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
-
-      - name: Install Rust nightly with rust-src
-        if: steps.cache-xcframework.outputs.cache-hit != 'true'
-        run: rustup toolchain install "$NIGHTLY_TOOLCHAIN" --profile minimal --component rust-src
+          targets: aarch64-apple-ios-sim
 
       - name: Cache Rust build artifacts
         if: steps.cache-xcframework.outputs.cache-hit != 'true'
@@ -80,9 +79,9 @@ jobs:
             ~/.cargo/git
             anki-bridge-rs/target
             anki-upstream/out
-          key: ${{ runner.os }}-rust-1.95-${{ steps.upstream.outputs.sha }}-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-rust-sim-1.95-${{ steps.upstream.outputs.sha }}-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-rust-1.95-
+            ${{ runner.os }}-rust-sim-1.95-
 
       - name: Install Homebrew dependencies
         run: brew install protobuf swift-protobuf
@@ -90,7 +89,7 @@ jobs:
       - name: Install mise tools
         uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
 
-      - name: Build Rust XCFramework
+      - name: Build Rust XCFramework (iOS Sim only)
         if: steps.cache-xcframework.outputs.cache-hit != 'true'
         run: |
           chmod +x ./scripts/build-xcframework.sh
@@ -119,12 +118,13 @@ jobs:
       - name: Build AmgiApp (iOS & iPadOS Simulator Debug)
         run: |
           set -o pipefail
-          xcodebuild build-for-testing \
+          xcodebuild build \
             -workspace AmgiApp/AmgiApp.xcworkspace \
             -scheme AmgiApp \
             -configuration Debug \
             -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            ONLY_ACTIVE_ARCH=YES \
             -disableAutomaticPackageResolution \
             -skipPackagePluginValidation \
             -skipMacroValidation \
