@@ -10,13 +10,17 @@ import AnkiProto
 import Synchronization
 public import Foundation
 private import SwiftProtobuf
+#if DEBUG
 private import os
+#endif
 
 public final class AnkiBackend: Sendable {
     private let backendPtr: Int64
     private let lock = NSLock()
 
+#if DEBUG
     private static let perfLog = Logger(subsystem: "com.amgiapp.perf", category: "rpc")
+#endif
 
     /// Written during `openCollection` and read from arbitrary threads —
     /// the card asset scheme handler and the watch's review screen among
@@ -41,12 +45,14 @@ public final class AnkiBackend: Sendable {
     }
 
     public init(preferredLangs: [String] = ["en"]) throws {
+#if DEBUG
         let t0 = DispatchTime.now().uptimeNanoseconds
         defer {
             Self.perfLog.debug(
                 "open_backend us=\((DispatchTime.now().uptimeNanoseconds - t0) / 1000, privacy: .public)"
             )
         }
+#endif
         var initMsg = Anki_Backend_BackendInit()
         initMsg.preferredLangs = preferredLangs
         initMsg.server = false
@@ -231,6 +237,7 @@ public final class AnkiBackend: Sendable {
     private func callRaw(
         service: UInt32, method: UInt32, input: Data, bypassesLock: Bool = false
     ) throws(BackendError) -> Data {
+#if DEBUG
         let t0 = DispatchTime.now().uptimeNanoseconds
         if !bypassesLock { lock.lock() }
         let tLocked = DispatchTime.now().uptimeNanoseconds
@@ -245,6 +252,12 @@ public final class AnkiBackend: Sendable {
                 """
             )
         }
+#else
+        if !bypassesLock { lock.lock() }
+        defer {
+            if !bypassesLock { lock.unlock() }
+        }
+#endif
 
         var outPtr: UnsafeMutablePointer<UInt8>? = nil
         var outLen: Int = 0
