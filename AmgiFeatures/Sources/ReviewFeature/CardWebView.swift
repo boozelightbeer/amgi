@@ -14,6 +14,7 @@ import WebKit
 import UIKit
 import AVFoundation
 import AmgiCardWeb
+import AnkiKit
 
 
 @MainActor
@@ -40,6 +41,7 @@ struct CardWebView {
     let onCardBackgroundColorChange: ((Color, Bool) -> Void)?
     let onLookupRequested: ((String?, String?, CGPoint) -> Void)?
     let onShowAnswerRequested: (() -> Void)?
+    let onRateCard: ((Rating) -> Void)?
 
     init(
         html: String,
@@ -61,7 +63,8 @@ struct CardWebView {
         onAudioStateChange: ((Bool) -> Void)? = nil,
         onCardBackgroundColorChange: ((Color, Bool) -> Void)? = nil,
         onLookupRequested: ((String?, String?, CGPoint) -> Void)? = nil,
-        onShowAnswerRequested: (() -> Void)? = nil
+        onShowAnswerRequested: (() -> Void)? = nil,
+        onRateCard: ((Rating) -> Void)? = nil
     ) {
         self.html = html
         self.cardCSS = cardCSS
@@ -83,6 +86,7 @@ struct CardWebView {
         self.onCardBackgroundColorChange = onCardBackgroundColorChange
         self.onLookupRequested = onLookupRequested
         self.onShowAnswerRequested = onShowAnswerRequested
+        self.onRateCard = onRateCard
     }
 
     func makeCoordinator() -> CardWebViewCoordinator {
@@ -90,7 +94,8 @@ struct CardWebView {
             onAudioStateChange: onAudioStateChange,
             onCardBackgroundColorChange: onCardBackgroundColorChange,
             onLookupRequested: onLookupRequested,
-            onShowAnswerRequested: onShowAnswerRequested
+            onShowAnswerRequested: onShowAnswerRequested,
+            onRateCard: onRateCard
         )
     }
 
@@ -111,6 +116,7 @@ struct CardWebView {
         config.userContentController.add(coordinator, name: "amgiCardTheme")
         config.userContentController.add(coordinator, name: "amgiLookupText")
         config.userContentController.add(coordinator, name: "amgiShowAnswer")
+        config.userContentController.add(coordinator, name: "amgi")
 
         config.userContentController.addUserScript(WKUserScript(
             source: LookupExtractionScript.source,
@@ -140,6 +146,7 @@ struct CardWebView {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "amgiCardTheme")
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "amgiLookupText")
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "amgiShowAnswer")
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "amgi")
         coordinator.stopTTS()
     }
 

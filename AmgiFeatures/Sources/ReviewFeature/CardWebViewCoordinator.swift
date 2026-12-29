@@ -14,6 +14,7 @@ import AVFoundation
 import UIKit
 import SafariServices
 import AmgiCardWeb
+import AnkiKit
 
 private final class TTSUtterance: AVSpeechUtterance {
     var token = 0
@@ -51,6 +52,7 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
     private let onCardBackgroundColorChange: ((Color, Bool) -> Void)?
     private let onLookupRequested: ((String?, String?, CGPoint) -> Void)?
     private let onShowAnswerRequested: (() -> Void)?
+    private let onRateCard: ((Rating) -> Void)?
 
     // MARK: Private state
 
@@ -66,12 +68,14 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
         onAudioStateChange: ((Bool) -> Void)? = nil,
         onCardBackgroundColorChange: ((Color, Bool) -> Void)? = nil,
         onLookupRequested: ((String?, String?, CGPoint) -> Void)? = nil,
-        onShowAnswerRequested: (() -> Void)? = nil
+        onShowAnswerRequested: (() -> Void)? = nil,
+        onRateCard: ((Rating) -> Void)? = nil
     ) {
         self.onAudioStateChange = onAudioStateChange
         self.onCardBackgroundColorChange = onCardBackgroundColorChange
         self.onLookupRequested = onLookupRequested
         self.onShowAnswerRequested = onShowAnswerRequested
+        self.onRateCard = onRateCard
         super.init()
         speechSynthesizer.delegate = self
     }
@@ -79,6 +83,22 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
     // MARK: - WKScriptMessageHandler
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "amgi" {
+            guard let body = message.body as? [String: Any],
+                  let action = body["action"] as? String else { return }
+            switch action {
+            case "ans":
+                onShowAnswerRequested?()
+            case "ease":
+                guard let rawEase = (body["ease"] as? NSNumber)?.int16Value,
+                      let rating = Rating(rawValue: rawEase) else { return }
+                onRateCard?(rating)
+            default:
+                break
+            }
+            return
+        }
+
         if message.name == "amgiShowAnswer" {
             onShowAnswerRequested?()
             return
